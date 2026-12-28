@@ -66,6 +66,7 @@ export class KeyLightInstance {
   private readonly pollingRate: number;
   private lastResponseTime = 0;
   private failedPolls = 0;
+  private completedWrites = 0;
   private _reachable = true;
   // must not be a regular property, as instances are serialized with the accessory context and timers are circular
   #pollTimer?: NodeJS.Timeout;
@@ -165,6 +166,7 @@ export class KeyLightInstance {
 
   public async setProperty(property: ('brightness' | 'on' | 'temperature'), value: CharacteristicValue) {
     await axios.put<unknown>(this.lightsEndpoint, { 'lights': [{ [property]: value }] }, { timeout: REQUEST_TIMEOUT_MS });
+    this.completedWrites++;
     if (this.options) {
       this.options.lights[0][property] = value as number;
     }
@@ -211,8 +213,15 @@ export class KeyLightInstance {
 
   private poll() {
     this.#pollTimer = undefined;
+    const completedWrites = this.completedWrites;
     axios.get<KeyLightOptions>(this.lightsEndpoint, { timeout: REQUEST_TIMEOUT_MS })
       .then(response => {
+        this.recordResponse();
+        if (completedWrites !== this.completedWrites) {
+          // a write was completed in the meantime, so the response might contain outdated values
+          return;
+        }
+
         if (this.options) {
           const oldLight = this.options.lights[0];
           const newLight = response.data.lights[0];
@@ -228,7 +237,6 @@ export class KeyLightInstance {
           }
         }
         this.options = response.data;
-        this.recordResponse();
       })
       .catch((reason) => {
         // we'll retry again
