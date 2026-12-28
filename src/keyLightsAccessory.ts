@@ -52,7 +52,8 @@ export class KeyLightsAccessory {
       .on('set', this.setColorTemperature.bind(this))
       .on('get', this.getColorTemperature.bind(this))
       .setProps({
-        validValueRanges: [143, 344],
+        minValue: 143,
+        maxValue: 344,
       });
 
     // register handler for Identify functionality
