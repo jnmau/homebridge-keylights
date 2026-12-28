@@ -167,7 +167,6 @@ export class KeyLightsAccessory {
    * Called from platform handler when the light got a new IP address
    */
   updateConnectionData(data: KeyLight) {
-    this.light.hostname = data.hostname;
-    this.light.port = data.port;
+    this.light.updateConnectionData(data);
   }
 }
