@@ -3,6 +3,7 @@ import axios from 'axios';
 
 const REQUEST_TIMEOUT_MS = 5000;
 const UNREACHABLE_AFTER_MS = 30000;
+const UNREACHABLE_AFTER_FAILED_POLLS = 2;
 const UNREACHABLE_POLLING_RATE_MS = 60000;
 
 export interface KeyLight {
@@ -64,7 +65,10 @@ export class KeyLightInstance {
   private readonly log: Logger;
   private readonly pollingRate: number;
   private lastResponseTime = 0;
+  private failedPolls = 0;
   private _reachable = true;
+  // must not be a regular property, as instances are serialized with the accessory context and timers are circular
+  #pollTimer?: NodeJS.Timeout;
 
   private _onPropertyChanged: (arg1: ('brightness' | 'on' | 'temperature'), arg2: number) => void = () => true;
 
@@ -76,7 +80,7 @@ export class KeyLightInstance {
     result.settings = (await axios.get<KeyLightSettings>(result.settingsEndpoint, { timeout: REQUEST_TIMEOUT_MS })).data;
 
     result.recordResponse();
-    result.pollOptions();
+    result.schedulePoll();
     return result;
   }
 
@@ -171,8 +175,24 @@ export class KeyLightInstance {
     return this.options?.lights[0][property] ?? 0;
   }
 
+  /**
+   * Updates the connection data after the light was discovered again. If it did not respond lately, it is polled right away
+   * instead of waiting for the next scheduled poll.
+   */
+  public updateConnectionData(data: KeyLight) {
+    this.hostname = data.hostname;
+    this.port = data.port;
+
+    // there is no timer while a poll is in progress
+    if (this.failedPolls > 0 && this.#pollTimer) {
+      clearTimeout(this.#pollTimer);
+      this.poll();
+    }
+  }
+
   private recordResponse() {
     this.lastResponseTime = Date.now();
+    this.failedPolls = 0;
     if (!this._reachable) {
       this._reachable = true;
       this.log.info(this.displayName, 'is reachable again');
@@ -184,37 +204,43 @@ export class KeyLightInstance {
    * is called to update HomeKit.
    * Polls never overlap and slow down while the light is unreachable, as lights can stop responding entirely when flooded with requests.
    */
-  private pollOptions() {
+  private schedulePoll() {
     const delay = this.reachable ? this.pollingRate : Math.max(this.pollingRate, UNREACHABLE_POLLING_RATE_MS);
-    setTimeout(() => {
-      axios.get<KeyLightOptions>(this.lightsEndpoint, { timeout: REQUEST_TIMEOUT_MS })
-        .then(response => {
-          if (this.options) {
-            const oldLight = this.options.lights[0];
-            const newLight = response.data.lights[0];
+    this.#pollTimer = setTimeout(() => this.poll(), delay);
+  }
 
-            if (oldLight.on !== newLight.on) {
-              this._onPropertyChanged('on', newLight.on);
-            }
-            if (oldLight.temperature !== newLight.temperature) {
-              this._onPropertyChanged('temperature', newLight.temperature);
-            }
-            if (oldLight.brightness !== newLight.brightness) {
-              this._onPropertyChanged('brightness', newLight.brightness);
-            }
+  private poll() {
+    this.#pollTimer = undefined;
+    axios.get<KeyLightOptions>(this.lightsEndpoint, { timeout: REQUEST_TIMEOUT_MS })
+      .then(response => {
+        if (this.options) {
+          const oldLight = this.options.lights[0];
+          const newLight = response.data.lights[0];
+
+          if (oldLight.on !== newLight.on) {
+            this._onPropertyChanged('on', newLight.on);
           }
-          this.options = response.data;
-          this.recordResponse();
-        })
-        .catch((reason) => {
-          // we'll retry again
-          this.log.debug('Polling of', this.displayName, 'failed:', String(reason));
-          if (this._reachable && Date.now() - this.lastResponseTime >= UNREACHABLE_AFTER_MS) {
-            this._reachable = false;
-            this.log.warn(this.displayName, 'is unreachable');
+          if (oldLight.temperature !== newLight.temperature) {
+            this._onPropertyChanged('temperature', newLight.temperature);
           }
-        })
-        .finally(() => this.pollOptions());
-    }, delay);
+          if (oldLight.brightness !== newLight.brightness) {
+            this._onPropertyChanged('brightness', newLight.brightness);
+          }
+        }
+        this.options = response.data;
+        this.recordResponse();
+      })
+      .catch((reason) => {
+        // we'll retry again
+        this.failedPolls++;
+        this.log.debug('Polling of', this.displayName, 'failed:', String(reason));
+        if (this._reachable
+          && this.failedPolls >= UNREACHABLE_AFTER_FAILED_POLLS
+          && Date.now() - this.lastResponseTime >= UNREACHABLE_AFTER_MS) {
+          this._reachable = false;
+          this.log.warn(this.displayName, 'is unreachable');
+        }
+      })
+      .finally(() => this.schedulePoll());
   }
 }
