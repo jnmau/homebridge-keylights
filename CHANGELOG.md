@@ -1,5 +1,34 @@
 ## Changelog
 
+#### [v1.4.0](https://github.com/derjayjay/homebridge-keylights/compare/d3c276f...v1.4.0)
+
+Lights that become unreachable are now handled properly. Thanks to [@ehoppmann](https://github.com/ehoppmann) for the main part of this work!
+
+- Fixed memory growth while a light is offline ([#850](https://github.com/jnmau/homebridge-keylights/issues/850))
+- Lights that can't be registered at first are retried, and lights that are turned on later are found automatically
+- Lights that stop responding are shown as "No Response" in HomeKit and reconnect automatically
+- Changes made in HomeKit are no longer briefly reverted by outdated data
+- Fixed the colour temperature range reported to HomeKit, which could make the warmest white fail
+- Removed unused dependencies and updated the remaining ones
+
+The default polling rate is now 10 seconds instead of 1, as frequent polling can make lights unresponsive. If `pollingRate` is set to `1000` in your configuration, consider removing it to use the new default.
+
+#### [v1.3.3](https://github.com/derjayjay/homebridge-keylights/compare/v1.3.2...d3c276f)
+
+Added support for Node.js v24 and removed support for v18. Bumped some package versions
+
+#### [v1.3.2](https://github.com/derjayjay/homebridge-keylights/compare/v1.3.1...v1.3.2)
+
+Changed how the allowed colour temperature range is set
+
+#### [v1.3.1](https://github.com/derjayjay/homebridge-keylights/compare/v1.3.0...v1.3.1)
+
+Fixed a bug where the plugin could not be loaded
+
+#### [v1.3.0](https://github.com/derjayjay/homebridge-keylights/compare/v1.2.4...v1.3.0)
+
+Preliminary support for Homebridge v2. Homebridge v1.8 or later is now required
+
 #### [v1.2.4](https://github.com/derjayjay/homebridge-keylights/compare/v1.2.3...v1.2.4)
 
 Bumped some package versions
