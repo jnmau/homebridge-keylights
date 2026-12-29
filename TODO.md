@@ -2,19 +2,50 @@
 
 Follow-ups after the 1.4.0 release.
 
-## Automated tests
+## Rewrite to current Homebridge standards
 
-Do this first, as it makes the major updates below safer to merge.
+Happens on the `next` branch, in small steps with the tests run after each one. References: [plugin template](https://github.com/homebridge/homebridge-plugin-template) and [certification checks](https://github.com/homebridge/plugins/blob/latest/CHECKS.md).
 
-- [ ] Add a fake light (HTTP server and mDNS announcement) to test against
-- [ ] Cover registration retries, polling, "No Response", reconnecting and outdated poll responses
-- [ ] Run the tests in the build workflow on all supported Node.js versions
+Existing accessories must keep their identity, so users don't lose rooms and automations. The reconnect behaviour from 1.4.0 should stay the same.
 
-## Major development updates
+### To decide
 
-- [ ] Homebridge 2 ([#856](https://github.com/jnmau/homebridge-keylights/pull/856)), also resolves the dismissed `semver` alert
+- [ ] Drop Node.js 20 and release as 2.0.0? The template requires Node.js 22 or later, and Homebridge 2 doesn't support 20
+
+### 1. Certification warnings
+
+Could also be released on its own as 1.4.1.
+
+- [ ] Add `homepage` to `package.json`
+- [ ] Add the `supports-hap` keyword to `package.json`
+- [ ] Turn `required` into a list in `config.schema.json`
+
+### 2. Tooling
+
+- [ ] Homebridge 2 as development dependency ([#856](https://github.com/jnmau/homebridge-keylights/pull/856)), also resolves the dismissed `semver` alert
 - [ ] TypeScript 6 ([#812](https://github.com/jnmau/homebridge-keylights/pull/812))
 - [ ] `@eslint/js` 10 ([#771](https://github.com/jnmau/homebridge-keylights/pull/771))
+- [ ] Match `tsconfig.json`, the lint script and the build workflow with the template
+
+### 3. Automated tests
+
+- [x] Add a fake light and test scripts (see `test/README.md`)
+- [ ] Run the tests in the build workflow on all supported Node.js versions
+- [ ] Include the test scripts in linting
+
+### 4. Accessory code
+
+- [ ] Replace the callback handlers with `onGet`/`onSet`
+
+### 5. Structure
+
+- [ ] Separate the light's connection, state and HomeKit code
+- [ ] Only save plain data with the accessory instead of the whole light object
+- [ ] Fix the typo in the file name `keyLightsPlatfom.ts`
+
+### 6. Settings
+
+- [ ] Validate the settings and log a clear message for wrong values
 
 ## Dependabot
 
