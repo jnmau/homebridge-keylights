@@ -1,7 +1,7 @@
 {
   "displayName": "Homebridge Key Lights",
   "name": "homebridge-keylights",
-  "version": "1.4.0-beta.0",
+  "version": "1.4.0",
   "description": "A Homebridge plugin for Elgato Key Light and Key Light Air",
   "license": "MIT",
   "type": "module",
