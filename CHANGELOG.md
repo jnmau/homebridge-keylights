@@ -9,6 +9,7 @@ Lights that become unreachable are now handled properly. Thanks to [@ehoppmann](
 - Lights that stop responding are shown as "No Response" in HomeKit and reconnect automatically
 - Changes made in HomeKit are no longer briefly reverted by outdated data
 - Fixed the colour temperature range reported to HomeKit, which could make the warmest white fail
+- Added support for Node.js v26
 - Removed unused dependencies and updated the remaining ones
 
 The default polling rate is now 10 seconds instead of 1, as frequent polling can make lights unresponsive. If `pollingRate` is set to `1000` in your configuration, consider removing it to use the new default.
